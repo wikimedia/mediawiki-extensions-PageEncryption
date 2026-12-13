@@ -29,6 +29,7 @@
 	"pageencryption-jsmodule-dialog-password-error-digit": "enter at least a digit",
 	"pageencryption-jsmodule-dialog-password-error-special": "enter one of the following special characters: $1",
 	"pageencryption-jsmodule-dialog-password-error-prohibited": "the following characters are prohibited: $1",
+	"pageencryption-jsmodule-dialog-password-error-uppercase": "enter at least an uppercase letter",
 
 	"pageencryption-jsmodule-dialog-goback": "Go back",
 	"pageencryption-navigation": "Manage access",
@@ -39,6 +40,7 @@
 	"pageencryption-managepermissions-form-user-label": "user",
 	"pageencryption-managepermissions-form-preamble": "Here you can grant access to this document based on a disposable symmetric key or the recipient public key (if any). A disposable symmetric key can be used only once and it won't be saved on the server. The current revision will be encrypted using the preferred method and the authorized user will be able to access uniquely the current encrypted revision.",
 	"pageencryption-managepermissions-form-preamble-site": "Here you can grant access to documents in the \"Encrypted\" namespace based on a disposable symmetric key or the recipient public key (if any). A disposable symmetric key can be used only once and it won't be saved on the server. The current revision will be encrypted using the preferred method and the authorized user will be able to access uniquely the current encrypted revision.",
+	"pageencryption-managepermissions-form-alert": "<!--While the asymmetric key only works for users who have set it, -->PageEncryption will invite to set-up an asymmetric key only users in the group \"Handle encryption\", therefore any recipient who is expected to access contents with this type of encryption, need to be added to this group.",
 
 	"pageencryption-managepermissions-form-fieldset-permissions-main-symmetric": "Create access key",
 	"pageencryption-managepermissions-form-fieldset-permissions-main-public-key": "Encrypt by recipient public key",
@@ -86,7 +88,8 @@
 	"pageencryption-managepermissions-form-access_type-options-asymmetric_key": "asymmetric key (requires registration)",
 
 	"pageencryption-jsmodule-dialog-save": "save",
-	"pageencryption-jsmodule-dialog-cancel": "cancel",
+	"pageencryption-jsmodule-dialog-close": "close",
+	"pageencryption-jsmodule-dialog-do-later": "I'll do it later",
 
 	"pageencryption-sitenotice-encrypted-page": "encrypted page",
 	"pageencryption-sitenotice-missing-table": "(Page Encryption) Please run <code>php maintenance/update.php</code> to initialize the extension",

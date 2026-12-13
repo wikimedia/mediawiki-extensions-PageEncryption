@@ -137,6 +137,14 @@ class SpecialPageEncryptionPermissions extends SpecialPage {
 
 		$out->addWikiMsg( 'pageencryption-managepermissions-form-preamble' . ( !$par ? '-site' : '' ) );
 
+		$out->addHTML( new \OOUI\MessageWidget( [
+			'type' => 'warning',
+			'icon' => 'info',
+			'label' => new OOUI\HtmlSnippet(
+				$this->msg( 'pageencryption-managepermissions-form-alert' )->text()
+			)
+		] ) );
+
 		$out->addHTML( '<br />' );
 		$layout = new OOUI\PanelLayout( [ 'id' => 'pageencryption-panel-layout', 'expanded' => false, 'padded' => false, 'framed' => false ] );
 
@@ -146,7 +154,7 @@ class SpecialPageEncryptionPermissions extends SpecialPage {
 					'label' => $this->msg( 'pageencryption-managepermissions-form-button-addpermission-legend' )->text(), 'items' => [
 						new OOUI\ButtonWidget(
 							[
-								'href' => wfAppendQuery( $this->localTitle->getLocalURL(), 'edit=new&type=symmetric' ),
+								'href' => wfAppendQuery( $this->localTitle->getLocalURL(), [ 'edit' => 'new', 'type' => 'symmetric' ] ),
 								'label' => $this->msg( 'pageencryption-managepermissions-form-button-addpermission' )->text(),
 								'infusable' => true,
 								'flags' => [ 'progressive', 'primary' ],
@@ -154,7 +162,7 @@ class SpecialPageEncryptionPermissions extends SpecialPage {
 						),
 						new OOUI\ButtonWidget(
 							[
-								'href' => wfAppendQuery( $this->localTitle->getLocalURL(), 'edit=new&type=asymmetric' ),
+								'href' => wfAppendQuery( $this->localTitle->getLocalURL(), [ 'edit' => 'new', 'type' => 'asymmetric' ] ),
 								'label' => $this->msg( 'pageencryption-managepermissions-form-button-addpermission-asymmetric' )->text(),
 								'infusable' => true,
 								'flags' => [ 'progressive', 'primary' ],
@@ -269,8 +277,10 @@ class SpecialPageEncryptionPermissions extends SpecialPage {
 
 		$htmlForm->setAction(
 			wfAppendQuery( $this->localTitle->getLocalURL(),
-				'type=' . $type
-				. '&edit=' . ( !empty( $this->latest_id ) ? $this->latest_id : $id )
+				[
+					'type' => $type,
+					'edit' => ( !empty( $this->latest_id ) ? $this->latest_id : $id )
+				]
 			)
 		);
 

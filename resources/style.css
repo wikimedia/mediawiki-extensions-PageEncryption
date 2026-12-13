@@ -67,3 +67,7 @@
 	-ms-user-select: none;
 	user-select: none;
 }
+
+.pageencryption-dialog .oo-ui-processDialog-actions-other {
+	text-align: right;
+}

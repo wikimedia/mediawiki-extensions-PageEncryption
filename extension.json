@@ -1,7 +1,7 @@
 {
 	"name": "PageEncryption",
 	"author": "thomas-topway-it",
-	"version": "1.2.2",
+	"version": "1.2.3",
 	"url": "https://www.mediawiki.org/wiki/Extension:PageEncryption",
 	"descriptionmsg": "pageencryption-extension-desc",
 	"license-name": "GPL-2.0-or-later",
@@ -132,7 +132,7 @@
 			],
 			"messages": [
 				"pageencryption-jsmodule-dialog-save",
-				"pageencryption-jsmodule-dialog-cancel",
+				"pageencryption-jsmodule-dialog-close",
 				"pageencryption-jsmodule-dialog-field-password-all",
 				"pageencryption-jsmodule-dialog-field-password-reenter",
 				"pageencryption-jsmodule-dialog-field-password-reset",
@@ -143,6 +143,8 @@
 				"pageencryption-jsmodule-dialog-password-error-digit",
 				"pageencryption-jsmodule-dialog-password-error-special",
 				"pageencryption-jsmodule-dialog-password-error-prohibited",
+				"pageencryption-jsmodule-dialog-password-error-uppercase",
+				"pageencryption-jsmodule-dialog-do-later",
 				"pageencryption-jsmodule-dialog-password-error-nomatch",
 				"pageencryption-jsmodule-dialog-goback"
 			]

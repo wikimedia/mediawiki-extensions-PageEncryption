@@ -19,7 +19,7 @@
  * @file
  * @ingroup extensions
  * @author thomas-topway-it <support@topway.it>
- * @copyright Copyright ©2023-2025, https://wikisphere.org
+ * @copyright Copyright ©2023-2026, https://wikisphere.org
  */
 
 // use MediaWiki\Extension\PageEncryption\Aliases\Title as TitleClass;
@@ -324,8 +324,10 @@ class PageEncryptionHooks {
 	 */
 	public static function onOutputPageParserOutput( OutputPage $out, ParserOutput $parserOutput ) {
 		$title = $out->getTitle();
-
-		if ( \PageEncryption::isEncryptedNamespace( $title ) ) {
+		if (
+			\PageEncryption::isEncryptedNamespace( $title ) ||
+			\PageEncryption::hasTranscludedEncryption( $title )
+		) {
 			if ( method_exists( $out, 'disableClientCache' ) ) {
 				// MW 1.38+
 				$out->disableClientCache();
@@ -347,7 +349,10 @@ class PageEncryptionHooks {
 	 * @return void
 	 */
 	public static function onContentGetParserOutput( $content, $title, $revId, $options, $generateHtml, $parserOutput ) {
-		if ( \PageEncryption::isEncryptedNamespace( $title ) ) {
+		if (
+			\PageEncryption::isEncryptedNamespace( $title ) ||
+			\PageEncryption::hasTranscludedEncryption( $title )
+		) {
 			// @see https://matrix.to/#/!NGZmJSwAAwbGRxhWwH:matrix.org/$_tv5PXROs5-J91qHYxA6dZT5mie5Tjx9-idKT_HCrzY?via=matrix.org&via=matrix.jembawan.com&via=gemeinsam.jetzt
 			$parserOutput->updateCacheExpiry( 0 );
 		}
@@ -363,9 +368,9 @@ class PageEncryptionHooks {
 	 */
 	public static function onParserCacheSaveComplete( $parserCache, $parserOutput, $title, $parserOptions, $revId ) {
 		// *** for debug purpose
-		if ( \PageEncryption::isEncryptedNamespace( $title ) ) {
-			// echo 'onParserCacheSaveComplete';
-		}
+		// if ( \PageEncryption::isEncryptedNamespace( $title ) ) {
+		// 	echo 'onParserCacheSaveComplete';
+		// }
 	}
 
 	/**
@@ -379,7 +384,10 @@ class PageEncryptionHooks {
 	public static function onRejectParserCacheValue( $parserOutput, $wikiPage, $parserOptions ) {
 		$title = $wikiPage->getTitle();
 
-		if ( \PageEncryption::isEncryptedNamespace( $title ) ) {
+		if (
+			\PageEncryption::isEncryptedNamespace( $title ) ||
+			\PageEncryption::hasTranscludedEncryption( $title )
+		) {
 			return false;
 		}
 	}
@@ -455,8 +463,15 @@ class PageEncryptionHooks {
 		$user = $skin->getUser();
 		$title = $outputPage->getTitle();
 
-		if ( $user->isAllowed( 'pageencryption-can-manage-encryption' )
-			|| $user->isAllowed( 'pageencryption-can-handle-encryption' ) ) {
+		if (
+			$user->isAllowed( 'pageencryption-can-handle-encryption' ) &&
+			(
+				\PageEncryption::isEncryptedNamespace( $title ) ||
+				\PageEncryption::hasTranscludedEncryption( $title )
+			)
+		) {
+			// @TODO use TOTP instead of the additional token
+			// maybe use https://github.com/remotemerge/totp-php
 			$outputPage->addModules( [ 'ext.PageEncryptionPassword' ] );
 			\PageEncryption::addJsConfigVars( $outputPage, $title, $user );
 		}
@@ -503,15 +518,6 @@ class PageEncryptionHooks {
 
 		$url = SpecialPage::getTitleFor( 'PageEncryptionPermissions', $title )->getLocalURL();
 		$links[ 'actions' ][] = [ 'text' => wfMessage( 'pageencryption-navigation' )->text(), 'href' => $url ];
-	}
-
-	/**
-	 * *** Register any render callbacks with the parser
-	 * @param Parser $parser
-	 * @return bool|void
-	 */
-	public static function onParserFirstCallInit( Parser $parser ) {
-		// $parser->setFunctionHook( 'pageencryption_userpages', [ \PageEncryption::class, 'pageencryption_userpages' ] );
 	}
 
 	/**

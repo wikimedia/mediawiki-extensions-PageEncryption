@@ -44,8 +44,10 @@ class PageEncryptionApiSetEncryptionKeys extends ApiBase {
 	public function execute() {
 		$user = $this->getUser();
 
-		if ( !$user->isAllowed( 'pageencryption-can-manage-encryption' )
-			&& !$user->isAllowed( 'pageencryption-can-handle-encryption' ) ) {
+		if (
+			!$user->isAllowed( 'pageencryption-can-manage-encryption' ) &&
+			!$user->isAllowed( 'pageencryption-can-handle-encryption' )
+		) {
 			$this->dieWithError( 'apierror-pageencryption-permissions-error' );
 		}
 

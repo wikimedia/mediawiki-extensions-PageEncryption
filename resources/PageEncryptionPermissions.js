@@ -25,7 +25,6 @@ $( function () {
 
 	$( '.pageencryption-managepermissions-pager-button-show-url' ).on(
 		'click',
-
 		function () {
 			navigator.clipboard.writeText( $( this ).data( 'url' ) ).then( () => {
 				alert(
@@ -39,7 +38,6 @@ $( function () {
 
 	$( '.pageencryption-managepermissions-pager-button-show-password' ).on(
 		'click',
-
 		function () {
 			navigator.clipboard.writeText( $( this ).data( 'password' ) ).then( () => {
 				alert(

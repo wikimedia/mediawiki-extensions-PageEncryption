@@ -18,7 +18,7 @@
  * @file
  * @ingroup extensions
  * @author thomas-topway-it <support@topway.it>
- * @copyright Copyright ©2023-2025, https://wikisphere.org
+ * @copyright Copyright ©2023-2026, https://wikisphere.org
  */
 
 use Defuse\Crypto\Crypto;
@@ -65,12 +65,30 @@ class PageEncryption {
 	/** @var int|null */
 	public static $decryptionNotice = null;
 
+	/** @var bool */
+	public static $isInitialized = false;
+
 	/**
 	 * @param User|null $user
 	 */
 	public static function initialize( $user ) {
 		self::$User = $user;
 		self::$userGroupManager = MediaWikiServices::getInstance()->getUserGroupManager();
+
+		$dbr = self::getDB( DB_REPLICA );
+		$tables = [
+			'pageencryption_symmetric',
+			'pageencryption_asymmetric',
+			'pageencryption_keys',
+		];
+		$isInitialized = true;
+		foreach ( $tables as $tableName ) {
+			if ( !$dbr->tableExists( $tableName ) ) {
+				$isInitialized = false;
+				break;
+			}
+		}
+		self::$isInitialized = $isInitialized;
 	}
 
 	/**
@@ -318,6 +336,94 @@ class PageEncryption {
 	}
 
 	/**
+	 * @param RevisionRecord $rev
+	 * @param Title|MediaWiki\Title\Title $title $title
+	 * @param string|false $newText
+	 * @return RevisionStoreRecord
+	 */
+	private static function buildRevisionWithMainContent( $rev, $title, $newText ) {
+		$content = $rev->getSlot( SlotRecord::MAIN )->getContent();
+
+		// should be instance of text
+		$contentHandler = $content->getContentHandler();
+		$modelId = $contentHandler->getModelID();
+
+		if ( $newText !== false ) {
+			$slotContent = ContentHandler::makeContent( $newText, $title, $modelId );
+
+		} else {
+			if ( $modelId === 'wikitext' ) {
+				$newText = HtmlClass::rawElement(
+					'div',
+					[ 'class' => 'pageencryption-wrap-content' ],
+					$content->getText()
+				);
+			} else {
+				// or return the current revision
+				$newText = $content->getText();
+			}
+
+			$slotContent = ContentHandler::makeContent( $newText, $title, $modelId );
+		}
+
+		// >>>>>>>>>>>>>>>>>>>>>
+		// *** we cannot use simply the following:
+
+		// $revisionRecord = MutableRevisionRecord::newFromParentRevision( $rev );
+		// $slots = $revisionRecord->getSlots();
+		// $slots->setContent( MediaWiki\Revision\SlotRecord::MAIN, $slotContent );
+
+		// since slot_revision_id is not inherited, and
+		// when the slot is inherited twice (namely on
+		// doContentModelChange) it will trigger an error
+
+		$slotsArr = $rev->getSlots()->getSlots();
+		$slot = $slotsArr[SlotRecord::MAIN];
+
+		$row = [
+			'slot_id' => null,
+			'slot_revision_id' => $slot->getRevision(),
+			'slot_origin' => $slot->getOrigin(),
+			// 'content_size' => $slot->getSize(),
+			// 'content_sha1' => $slot->getSha1(),
+			'content_size' => strlen( $newText ),
+			'content_sha1' => sha1( $newText ),
+			'slot_content_id' => $slot->getContentId(),
+			'content_address' => $slot->getAddress(),
+			'role_name' => SlotRecord::MAIN,
+			'model_name' => $slot->getModel(),
+		];
+
+		$slot = new SlotRecord( (object)$row, $slotContent, $slot->isDerived() );
+
+		$slots = new MutableRevisionSlots( $slotsArr );
+		$slots->setSlot( $slot );
+
+		// <<<<<<<<<<<<<<<<<<<<<<<
+
+		$user    = $rev->getUser();
+		$comment = $rev->getComment();
+		$row = [
+			'rev_id' => $rev->getId(),
+			'rev_page' => $title->getId(),
+			'rev_timestamp' => $rev->getTimestamp(),
+			'rev_minor_edit' => $rev->isMinor(),
+			'rev_deleted' => $rev->getVisibility(),
+			'rev_parent_id' => $rev->getParentId(),
+			// 'rev_len' => $rev->getSize(),
+			'rev_len' => strlen( $newText ),
+			'page_latest' => $rev->getId(),
+		];
+
+		if ( version_compare( MW_VERSION, '1.46', '<' ) ) {
+			// $row['rev_sha1'] = $rev->getSha1();
+			$row['rev_sha1'] = sha1( $newText );
+		}
+
+		return new RevisionStoreRecord( $title, $user, $comment, (object)$row, $slots );
+	}
+
+	/**
 	 * @param RevisionStoreRecord $rev
 	 * @return mixed
 	 */
@@ -399,7 +505,8 @@ class PageEncryption {
 					self::$decryptionNotice = self::EncryptedPage;
 				}
 
-				return self::$cachedMockUpRev[$cacheKey] = $rev;
+				return self::$cachedMockUpRev[$cacheKey] =
+					self::buildRevisionWithMainContent( $rev, $title, $ret );
 			}
 
 		} else {
@@ -417,65 +524,10 @@ class PageEncryption {
 			if ( $isSamePage ) {
 				self::$decryptionNotice = self::DecryptionFailed;
 			}
-			return self::$cachedMockUpRev[$cacheKey] = $rev;
-		}
-		// should be instance of text
-		$contentHandler = $content->getContentHandler();
-		$modelId = $contentHandler->getModelID();
-
-		$slotContent = ContentHandler::makeContent( $ret, $title, $modelId );
-
-		// >>>>>>>>>>>>>>>>>>>>>
-		// *** we cannot use simply the following:
-
-		// $revisionRecord = MutableRevisionRecord::newFromParentRevision( $rev );
-		// $slots = $revisionRecord->getSlots();
-		// $slots->setContent( MediaWiki\Revision\SlotRecord::MAIN, $slotContent );
-
-		// since slot_revision_id is not inherited, and
-		// when the slot is inherited twice (namely on
-		// doContentModelChange) it will trigger an error
-
-		$slotsArr =	$rev->getSlots()->getSlots();
-		$slot = $slotsArr[SlotRecord::MAIN];
-
-		$row = [
-			'slot_id' => null,
-			'slot_revision_id' => $slot->getRevision(),
-			'slot_origin' => $slot->getOrigin(),
-			'content_size' => $slot->getSize(),
-			'content_sha1' => $slot->getSha1(),
-			'slot_content_id' => $slot->getContentId(),
-			'content_address' => $slot->getAddress(),
-			'role_name' => SlotRecord::MAIN,
-			'model_name' => $slot->getModel(),
-		];
-
-		$slot = new SlotRecord( (object)$row, $slotContent, $slot->isDerived() );
-
-		$slots = new MutableRevisionSlots( $slotsArr );
-		$slots->setSlot( $slot );
-
-		// <<<<<<<<<<<<<<<<<<<<<<<
-
-		$user = $rev->getUser();
-		$comment = $rev->getComment();
-		$row = [
-			'rev_id' => $rev->getId(),
-			'rev_page' => $title->getId(),
-			'rev_timestamp' => $rev->getTimestamp(),
-			'rev_minor_edit' => $rev->isMinor(),
-			'rev_deleted' => $rev->getVisibility(),
-			'rev_parent_id' => $rev->getParentId(),
-			'rev_len' => $rev->getSize(),
-			'page_latest' => $rev->getId(),
-		];
-
-		if ( version_compare( MW_VERSION, '1.46', '<' ) ) {
-			$row['rev_sha1'] = $rev->getSha1();
 		}
 
-		return self::$cachedMockUpRev[$cacheKey] = new RevisionStoreRecord( $title, $user, $comment, (object)$row, $slots );
+		return self::$cachedMockUpRev[$cacheKey] =
+			self::buildRevisionWithMainContent( $rev, $title, $ret );
 		// @phpcs:enable
 	}
 
@@ -847,6 +899,9 @@ class PageEncryption {
 	 * @return string|null
 	 */
 	public static function getPublicKey( $user ) {
+		if ( !self::$isInitialized ) {
+			return;
+		}
 		$dbr = self::getDB( DB_REPLICA );
 		$ret = $dbr->selectField(
 			'pageencryption_keys',
@@ -892,6 +947,7 @@ class PageEncryption {
 				'canHandleEncryption' => $user->isAllowed( 'pageencryption-can-handle-encryption' ),
 				'canManageEncryption' => $user->isAllowed( 'pageencryption-can-manage-encryption' ),
 				'isEditor' => $isEditor,
+				'isInitialized' => self::$isInitialized,
 				'publicKeyIsSet' => $public_key !== null,
 				'userkeyCookieIsSet' => ( $userKey !== false ),
 				'protectedKeyIsSet' => is_array( self::getEncryptionKeyRecord( $user->getId() ) ),
@@ -904,7 +960,11 @@ class PageEncryption {
 	 * @return array|null
 	 */
 	public static function getEncryptionKeyRecord( $userId ) {
+		if ( !self::$isInitialized ) {
+			return;
+		}
 		$dbr = self::getDB( DB_REPLICA );
+
 		$row = $dbr->selectRow(
 			'pageencryption_keys',
 			'*',
@@ -958,6 +1018,25 @@ class PageEncryption {
 			// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
 			$outputPage->addHeadItem( 'pageencryption_head_item' . $key, $item );
 		}
+	}
+
+	/**
+	 * @param Title|MediaWiki\Title\Title $title
+	 * @return bool
+	 */
+	public static function hasTranscludedEncryption( $title ) {
+		$context = RequestContext::getMain();
+		$config = $context->getConfig();
+		$options = [ 'LIMIT' => $config->get( 'PageInfoTransclusionLimit' ) ];
+		$transcludedTitles = $title->getTemplateLinksFrom( $options );
+
+		foreach ( $transcludedTitles as $title_ ) {
+			if ( self::isEncryptedNamespace( $title_ ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

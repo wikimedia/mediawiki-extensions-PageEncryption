@@ -168,7 +168,7 @@ class PageEncryptionPermissionsPager extends TablePager {
 							 HtmlClass::rawElement(
 								'span',
 								[
-									'data-url' => wfAppendQuery( $title->getFullURL(), 'acode=' . $password ),
+									'data-url' => wfAppendQuery( $title->getFullURL(), [ 'acode' => $password ] ),
 									'class' => 'pageencryption-managepermissions-pager-button-show-url'
 								],
 								$this->msg( 'pageencryption-managepermissions-pager-button-url-copytoclipboard' )->text()

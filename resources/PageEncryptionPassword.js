@@ -40,14 +40,21 @@ $( function () {
 	ProcessDialog.static.actions = [
 		{
 			action: 'save',
-			modes: 'edit',
+			modes: [ 'edit' ],
 			label: mw.msg( 'pageencryption-jsmodule-dialog-save' ),
 			flags: [ 'primary', 'progressive' ]
 		},
 		{
-			modes: 'edit',
-			label: mw.msg( 'pageencryption-jsmodule-dialog-cancel' ),
+			action: 'close',
+			modes: [ 'edit' ],
+			label: mw.msg( 'pageencryption-jsmodule-dialog-close' ),
 			flags: [ 'safe', 'close' ]
+		},
+		{
+			action: 'cancel',
+			label: mw.msg( 'pageencryption-jsmodule-dialog-do-later' ),
+			flags: [ ],
+			modes: [ 'edit' ]
 		}
 	];
 
@@ -214,11 +221,34 @@ $( function () {
 		return 300;
 	};
 
+	ProcessDialog.prototype.getSetupProcess = function ( data ) {
+		data = data || {};
+
+		return ProcessDialog.super.prototype.getSetupProcess
+			.call( this, data )
+			.next( function () {
+				this.actions.setMode( 'edit' );
+			}, this );
+	};
+
 	ProcessDialog.prototype.getActionProcess = function ( action ) {
 		var dialog = this;
 
-		if ( !action || action === 'delete' ) {
-			return ProcessDialog.super.prototype.getActionProcess.call( this, action );
+		if ( !action || action === 'close' ) {
+			return new OO.ui.Process( function () {
+				dialog.close( { action: action } );
+			} );
+		}
+
+		if ( action === 'cancel' ) {
+			mw.cookie.set( 'pageencryption-set-password-later', true, {
+				path: '/',
+				expires: null
+			} );
+
+			return new OO.ui.Process( function () {
+				dialog.close( { action: action } );
+			} );
 		}
 
 		var setKey = ( Booklet.getCurrentPage().name === 'one' );
@@ -354,10 +384,6 @@ $( function () {
 				// return false;
 			}, this ); // .next
 
-		return new OO.ui.Process( function () {
-			dialog.close( { action: action } );
-		} );
-
 		// return ProcessDialog.super.prototype.getActionProcess.call( this, action );
 	};
 
@@ -395,7 +421,7 @@ $( function () {
 	function openDialog() {
 		var processDialog = new ProcessDialog( {
 			size: 'medium',
-			classes: []
+			classes: [ 'pageencryption-dialog' ]
 		} );
 
 		WindowManager = createWindowManager();
@@ -403,14 +429,20 @@ $( function () {
 		WindowManager.openWindow( processDialog );
 	}
 
-	if ( Config.canHandleEncryption && !Config.publicKeyIsSet ) {
+	if (
+		Config.canHandleEncryption &&
+		Config.isInitialized &&
+		!Config.publicKeyIsSet &&
+		!mw.cookie.get( 'pageencryption-set-password-later' )
+	) {
 		openDialog();
 		return;
 	}
 
 	if ( Config.isEncryptedNamespace &&
 		( Config.canHandleEncryption || Config.canManageEncryption ) &&
-		( !Config.protectedKeyIsSet || !Config.userkeyCookieIsSet )
+		( !Config.protectedKeyIsSet || !Config.userkeyCookieIsSet ) &&
+		!mw.cookie.get( 'pageencryption-set-password-later' )
 	) {
 		openDialog();
 	}
